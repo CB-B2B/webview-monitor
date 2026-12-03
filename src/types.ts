@@ -211,6 +211,8 @@ export type EventKind =
   | 'api_call' // FR-002 — thành công (mẫu) + thất bại (100%)
   | 'js_error' // FR-003 — window.onerror / unhandledrejection
   | 'business_error' // FR-004 — HTTP 200 + body success:false
+  | 'diagnostic' // số đo chẩn đoán do host gửi (vd. viewport/safe-area) — KHÔNG phải lỗi:
+  //                 luôn ghi (ngoài sampling), không coalesce, tính vào cap 500 event mẫu
   | 'session_end'; // đóng phiên trên pagehide/init_failed
 
 /** Đầu vào monitor.event() — CHƯA filter (§2.2). */
