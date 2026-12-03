@@ -24,7 +24,7 @@ Install it as a git dependency, pinned to a tag:
 ```json
 {
   "dependencies": {
-    "@internal/webview-monitor": "github:CB-B2B/webview-monitor#v0.3.0"
+    "@internal/webview-monitor": "github:CB-B2B/webview-monitor#v0.4.0"
   }
 }
 ```
@@ -94,6 +94,26 @@ monitor.attachLifecycle();
 The package never reads `process.env.*` itself — reading env vars and
 build-time dead-code folding (`MONITOR=off`) stay the host app's
 responsibility, so each bank keeps its own Terser/webpack fold intact.
+
+## v0.4.0: `diagnostic` event type
+
+New `EventKind` `'diagnostic'` for measurements a host wants to look at on its
+own, separate from real errors (filter `type = 'diagnostic'` on the events
+stream). No config change; existing event types behave exactly as before.
+
+```ts
+monitor.event({
+  type: 'diagnostic',
+  code: 'VIEWPORT_METRICS', // [A-Za-z0-9_.:-]{1,128}, otherwise the field is dropped
+  message: 'sw=402 sh=874 iw=402 ih=840 sat=0 sab=0 dpr=3', // sanitized, cut at 512
+});
+```
+
+- Always recorded: not sampled (unlike `route_view` / successful `api_call`).
+- Not an error: does not count toward the 200-error cap, never coalesced.
+  Counts toward the 500 sampled-event cap.
+- `message` goes through the same redaction as every other event (runs of 9+
+  digits are masked), so keep values short.
 
 ## v0.3.0: first-load timing and one session ID
 

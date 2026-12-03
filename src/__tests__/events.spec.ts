@@ -389,6 +389,40 @@ describe('events — recorder (T001-T008, T017, T018, T023-T026, T043, T044)', (
     expect(end.error_events_overflow).toBe(1);
   });
 
+  // diagnostic — số đo host gửi (vd. viewport/safe-area), lọc riêng trên kho:
+  // luôn ghi kể cả rate 0, không tính lỗi (cap 200), không coalesce, giữ code+message.
+  it('diagnostic: luôn ghi (ngoài sampling), không phải lỗi, không coalesce', async () => {
+    sb.flag.__setCachedFlagForTest({
+      enabled: true,
+      rate: 1,
+      http: true,
+      steps: true,
+      route_sample_rate: 0,
+      api_ok_sample_rate: 0,
+    });
+    sb.monitor.start();
+    const msg = 'sw=402 sh=874 iw=402 ih=840 sat=0 sab=0 dpr=3';
+    sb.monitor.event({ type: 'diagnostic', code: 'VIEWPORT_METRICS', message: msg, route: '/brand-new' });
+    sb.monitor.event({ type: 'diagnostic', code: 'VIEWPORT_METRICS', message: msg, route: '/brand-new' });
+    sb.chunker.flush('timer');
+    const rows = (await eventRows(beacon)).filter((r: any) => r.type === 'diagnostic');
+    expect(rows.length).toBe(2);
+    expect(rows[0].code).toBe('VIEWPORT_METRICS');
+    expect(rows[0].message).toBe(msg);
+    expect(rows[0].route).toBe('/brand-new');
+    expect(rows[0].sample_rate).toBe(1);
+    expect(rows[0].coalesce_count).toBeUndefined();
+    expect(rows[0].err_kind).toBeUndefined();
+  });
+
+  it('diagnostic: tính vào cap 500 event mẫu, không tính cap 200 lỗi', async () => {
+    const st = fakeState();
+    sb.events.initEventStream(st);
+    sb.events.trackEvent({ type: 'diagnostic', code: 'VIEWPORT_METRICS', message: 'x' });
+    expect(st.errorEventCount).toBe(0);
+    expect(st.sampledEventCount).toBe(1);
+  });
+
   // T024 (FR-015/QĐ-12) — SAMPLED_EVENTS_CAP BVA: 499, 500 ghi.
   it('T024: event mẫu thứ 499 và 500 VẪN ghi (cap 500, rate=1)', async () => {
     const st = fakeState();
